@@ -110,6 +110,7 @@ function status(message, error = false) {
 }
 async function run(load, source) {
   controller?.abort();
+  const input = $("form input").value;
   const active = (controller = new AbortController());
   $("#result").hidden = true;
   $("#run").textContent = "Cancel";
@@ -117,12 +118,54 @@ async function run(load, source) {
     const data = await load(active.signal);
     if (controller !== active) return;
     render(data, source);
+    if (source === "LIVE") {
+      try {
+        localStorage.setItem(
+          "score:" + repository(input).toLowerCase(),
+          JSON.stringify(snapshot),
+        );
+      } catch {}
+    }
     status(
       source === "LIVE"
         ? "Score calculated: " + snapshot.score.toFixed(5)
         : "Saved snapshot · " + snapshot.score.toFixed(5),
     );
   } catch (err) {
+    if (controller === active && err.fallback && !active.signal.aborted) {
+      const key = repository(input).toLowerCase();
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem("score:" + key));
+      } catch {}
+      const bundled = {
+        "numpy/numpy": "numpy.json",
+        "inisis/onnxslim": "onnxslim.json",
+      }[key];
+      if (!saved && bundled) {
+        try {
+          saved = await (
+            await fetch(bundled, { signal: active.signal })
+          ).json();
+        } catch {}
+      }
+      if (controller !== active || active.signal.aborted) return;
+      if (saved) {
+        try {
+          render(saved, "SNAPSHOT");
+          status(
+            err.message +
+              " Showing saved score from " +
+              saved.collected_at.slice(0, 10) +
+              " · " +
+              snapshot.score.toFixed(5),
+          );
+          return;
+        } catch {}
+      }
+      status(err.message + " Use Open JSON to import a CLI result.", true);
+      return;
+    }
     if (controller === active)
       status(
         active.signal.aborted ? "Calculation canceled." : err.message,

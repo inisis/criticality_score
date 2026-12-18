@@ -1,0 +1,16 @@
+{
+  "repository": "numpy/numpy",
+  "collected_at": "2026-12-18T04:36:16Z",
+  "metrics": {
+    "created_since": 304,
+    "updated_since": 0,
+    "contributor_count": 440,
+    "org_count": 10,
+    "commit_frequency": 48.5,
+    "recent_release_count": 15,
+    "updated_issues_count": 1664,
+    "closed_issues_count": 1203,
+    "issue_comment_frequency": 1.93,
+    "github_mention_count": 104609
+  }
+}

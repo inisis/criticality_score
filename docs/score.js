@@ -77,10 +77,34 @@ export async function collect(input, progress, signal) {
       throw Error("Invalid GitHub pagination link.");
     const res = await fetch(url, { signal, credentials: "omit" });
     if (res.status === 204) return { data: [] };
-    if ([403, 429].includes(res.status))
-      throw Error(
-        "GitHub limited access. Try again later or open a saved JSON snapshot.",
+    if ([403, 429].includes(res.status)) {
+      const { message = "" } = await res.json().catch(() => ({}));
+      if (
+        url.pathname.endsWith("/contributors") &&
+        /list is too large/i.test(message)
+      )
+        return { data: [], tooLarge: true };
+      const exhausted = res.headers.get("X-RateLimit-Remaining") === "0";
+      const reset = Number(res.headers.get("X-RateLimit-Reset"));
+      const retry = Number(res.headers.get("Retry-After"));
+      const when = retry
+        ? Date.now() + retry * 1000
+        : exhausted && reset * 1000;
+      const limited =
+        exhausted || retry || res.status === 429 || /rate limit/i.test(message);
+      const reason = limited
+        ? "GitHub API rate limit reached."
+        : "GitHub denied access to " + url.pathname + ".";
+      throw Object.assign(
+        Error(
+          reason +
+            (when
+              ? " Retry after " + new Date(when).toLocaleTimeString() + "."
+              : ""),
+        ),
+        { fallback: true },
       );
+    }
     if (res.status === 404)
       throw Error(
         "Repository or resource unavailable. Check the name and public visibility.",
@@ -135,12 +159,24 @@ export async function collect(input, progress, signal) {
   if (!releases && days)
     releases = Math.floor(((await count(await list("tags"))) * 365) / days);
   const recent = { since: since(90) };
-  const updated = await count(
-    await list("issues", { ...recent, state: "all" }),
-  );
-  const closed = await count(
-    await list("issues", { ...recent, state: "closed" }),
-  );
+  // GitHub issue lists may provide only a cursor. Search gives a total
+  // across issues and pull requests without downloading both lists.
+  async function issueCount(state) {
+    const query =
+      "repo:" +
+      name +
+      " updated:>=" +
+      recent.since +
+      (state === "closed" ? " is:closed" : "");
+    const { data } = await get(
+      "search/issues?per_page=1&q=" + encodeURIComponent(query),
+    );
+    if (!data.incomplete_results && Number.isInteger(data.total_count))
+      return data.total_count;
+    return count(await list("issues", { ...recent, state }));
+  }
+  const updated = await issueCount("all");
+  const closed = updated ? await issueCount("closed") : 0;
   const comments = updated
     ? await count(await list("issues/comments", recent))
     : 0;
@@ -151,7 +187,9 @@ export async function collect(input, progress, signal) {
   if (search.incomplete_results)
     throw Error("GitHub returned incomplete search results. Retry later.");
   const people = await list("contributors");
-  const contributors = Math.min(5000, await count(people));
+  const contributors = people.tooLarge
+    ? 5000
+    : Math.min(5000, await count(people));
   const orgs = new Set();
   for (const { login } of people.data.slice(0, 15)) {
     if (!login || login.endsWith("[bot]")) continue;
@@ -171,7 +209,7 @@ export async function collect(input, progress, signal) {
       created_since: Math.floor(days / 30),
       updated_since: Math.floor(age(tip.data[0].commit.author.date) / 30),
       contributor_count: contributors,
-      org_count: orgs.size,
+      org_count: people.tooLarge ? 10 : orgs.size,
       commit_frequency: round(weekly),
       recent_release_count: releases,
       updated_issues_count: updated,
