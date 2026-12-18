@@ -1,4 +1,4 @@
-import { collect, breakdown, repository } from "./score.js";
+import { collect, breakdown, repository } from "./score.js?v=3";
 const $ = (s) => document.querySelector(s);
 const canvas = $("canvas"),
   ctx = canvas.getContext("2d");
@@ -108,15 +108,57 @@ function status(message, error = false) {
   $("#status").textContent = message;
   $("#status").className = error ? "error" : "";
 }
+async function savedResult(input, signal) {
+  const key = repository(input).toLowerCase();
+  let local;
+  try {
+    local = JSON.parse(localStorage.getItem("score:" + key));
+    if (
+      local &&
+      (repository(local.repository).toLowerCase() !== key ||
+        !Date.parse(local.collected_at))
+    )
+      local = null;
+    if (local) breakdown(local.metrics);
+  } catch {
+    local = null;
+  }
+  const file = {
+    "numpy/numpy": "numpy.json",
+    "inisis/onnxslim": "onnxslim.json",
+  }[key];
+  if (file) {
+    try {
+      const bundled = await (await fetch(file + "?v=3", { signal })).json();
+      if (
+        !local ||
+        Date.parse(bundled.collected_at) > Date.parse(local.collected_at)
+      )
+        return bundled;
+    } catch {}
+  }
+  return local;
+}
+
 async function run(load, source) {
   controller?.abort();
   const input = $("form input").value;
   const active = (controller = new AbortController());
-  $("#result").hidden = true;
+  const refresh = source === "REFRESH";
+  $("#result").hidden = !refresh;
+  $("#refresh").hidden = true;
   $("#run").textContent = "Cancel";
+  status("Loading…");
   try {
-    const data = await load(active.signal);
-    if (controller !== active) return;
+    let data;
+    if (source === "LOOKUP") {
+      data = await savedResult(input, active.signal);
+      source = data ? "SNAPSHOT" : "LIVE";
+    }
+    if (controller !== active || active.signal.aborted) return;
+    if (refresh) source = "LIVE";
+    if (!data) data = await load(active.signal);
+    if (controller !== active || active.signal.aborted) return;
     render(data, source);
     if (source === "LIVE") {
       try {
@@ -127,62 +169,49 @@ async function run(load, source) {
       } catch {}
     }
     status(
-      source === "LIVE"
-        ? "Score calculated: " + snapshot.score.toFixed(5)
-        : "Saved snapshot · " + snapshot.score.toFixed(5),
+      (source === "LIVE" ? "Live score" : "Saved score") +
+        " · " +
+        snapshot.collected_at.slice(0, 10) +
+        " · " +
+        snapshot.score.toFixed(5),
     );
   } catch (err) {
-    if (controller === active && err.fallback && !active.signal.aborted) {
-      const key = repository(input).toLowerCase();
-      let saved;
-      try {
-        saved = JSON.parse(localStorage.getItem("score:" + key));
-      } catch {}
-      const bundled = {
-        "numpy/numpy": "numpy.json",
-        "inisis/onnxslim": "onnxslim.json",
-      }[key];
-      if (!saved && bundled) {
-        try {
-          saved = await (
-            await fetch(bundled, { signal: active.signal })
-          ).json();
-        } catch {}
-      }
-      if (controller !== active || active.signal.aborted) return;
-      if (saved) {
-        try {
-          render(saved, "SNAPSHOT");
-          status(
-            err.message +
-              " Showing saved score from " +
-              saved.collected_at.slice(0, 10) +
-              " · " +
-              snapshot.score.toFixed(5),
-          );
-          return;
-        } catch {}
-      }
-      status(err.message + " Use Open JSON to import a CLI result.", true);
-      return;
-    }
-    if (controller === active)
+    if (controller !== active) return;
+    if (refresh)
       status(
-        active.signal.aborted ? "Calculation canceled." : err.message,
+        "Refresh unavailable. Keeping the displayed score from " +
+          snapshot.collected_at.slice(0, 10) +
+          ". " +
+          (active.signal.aborted ? "" : err.message),
+      );
+    else
+      status(
+        err.message +
+          (err.fallback ? " Use Open JSON to import a CLI result." : ""),
         true,
       );
   } finally {
     if (controller === active) {
       controller = null;
+      $("#refresh").hidden = $("#result").hidden || source === "EXAMPLE";
       $("#run").textContent = "Calculate score ↗";
+      if (active.signal.aborted) status("Calculation canceled.");
     }
   }
+}
+function lookup(input, refresh = false) {
+  $("form input").value = input;
+  run(
+    (signal) => collect(input, status, signal),
+    refresh ? "REFRESH" : "LOOKUP",
+  );
 }
 $("form").onsubmit = (e) => {
   e.preventDefault();
   if (controller) return controller.abort();
-  run((signal) => collect($("form input").value, status, signal), "LIVE");
+  lookup($("form input").value);
 };
+$("#refresh").onclick = () => lookup(snapshot.repository, true);
 function example() {
   run(async () => await (await fetch("onnxslim.json")).json(), "EXAMPLE");
 }
@@ -223,5 +252,6 @@ document.onfullscreenchange = () => {
 document.onkeydown = (e) => {
   if (e.key === "Escape") show(false);
 };
-example();
-$("form input").value = "";
+const requested = new URLSearchParams(location.search).get("repo");
+if (requested) lookup(requested);
+else example();

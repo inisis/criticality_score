@@ -32,6 +32,7 @@
         <button id="load">Open JSON</button
         ><input type="file" hidden accept=".json" id="file" />
       </div>
+      <button hidden id="refresh">Refresh live ↻</button>
       <div role="status" id="status"></div>
     </section>
     <section id="result" hidden>
@@ -65,9 +66,9 @@
       <p>
         Live lookups go directly from your browser to GitHub. Large projects can
         exhaust the public API quota. Successful scores are saved in this
-        browser. If access is limited, the calculator displays a dated local
-        result or a bundled snapshot for NumPy and OnnxSlim. You can also import
-        a snapshot from the
+        browser. When available, the calculator displays a dated local result or
+        a bundled snapshot for NumPy and OnnxSlim. You can also import a
+        snapshot from the
         <a href="https://github.com/inisis/criticality_score#score-a-repository"
           >Python CLI</a
         >.
@@ -78,5 +79,5 @@
       <a href="https://github.com/inisis">inisis</a> · Apache 2.0
     </footer>
   </main>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=3"></script>
 </html>
