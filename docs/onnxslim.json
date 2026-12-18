@@ -1,0 +1,16 @@
+{
+  "repository": "inisis/OnnxSlim",
+  "collected_at": "2026-12-18",
+  "metrics": {
+    "created_since": 40,
+    "updated_since": 0,
+    "contributor_count": 25,
+    "org_count": 4,
+    "commit_frequency": 1.83,
+    "recent_release_count": 20,
+    "updated_issues_count": 69,
+    "closed_issues_count": 56,
+    "issue_comment_frequency": 0.91,
+    "github_mention_count": 68
+  }
+}

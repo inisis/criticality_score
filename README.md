@@ -9,6 +9,12 @@ This independent Python implementation follows the [OpenSSF Criticality Score](h
 default model. It runs on **Python 3.9+** with the standard library. Public
 repositories work without a GitHub token while API quota is available.
 
+## Interactive scorecard
+
+[Open the GitHub Pages calculator](https://inisis.github.io/criticality_score/). Enter a public repository or open a saved JSON snapshot. Use **Present** for a fullscreen scorecard, **Save PNG** for slides, or **Save JSON** to replay the result in Python.
+
+The browser calls GitHub directly without credentials. If you hit the public API limit, use the authenticated CLI below and import its JSON output. To preview locally, run `python3 -m http.server 8000 --directory docs` and visit `http://localhost:8000/`.
+
 ## Score a repository
 
 ```sh

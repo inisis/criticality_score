@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Criticality Score · GitHub project explorer</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <strong><i>◈</i> Criticality Score</strong>
+    <nav>
+      <a href="#method">Method</a
+      ><a href="https://github.com/inisis/criticality_score">GitHub ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="intro">
+      <small>OPEN SOURCE &nbsp; / &nbsp; PROJECT ANALYSIS</small>
+      <h1>How critical is <span>your project?</span></h1>
+      <p>
+        Estimate a public GitHub repository’s influence using the OpenSSF model.
+      </p>
+      <form>
+        <input
+          required
+          aria-label="GitHub repository"
+          placeholder="owner/repository or GitHub URL"
+          autocomplete="off"
+          spellcheck="false"
+        /><button id="run">Calculate score ↗</button>
+      </form>
+      <div class="tools">
+        <button id="example">Try OnnxSlim example</button> ·
+        <button id="load">Open JSON</button
+        ><input type="file" hidden accept=".json" id="file" />
+      </div>
+      <div role="status" id="status"></div>
+    </section>
+    <section id="result" hidden>
+      <canvas width="1600" height="900" role="img"></canvas>
+      <div class="actions">
+        <button id="present">⛶ &nbsp; Present</button
+        ><button id="png">Save PNG ↓</button
+        ><button id="json">Save JSON ↓</button>
+      </div>
+      <h2>What drives the score?</h2>
+      <p>
+        Bars compare contributions to the largest one. Points add up to the
+        score before rounding.
+      </p>
+      <div id="rows"></div>
+    </section>
+    <section id="method">
+      <h2>How it works</h2>
+      <p>
+        Scores range from 0 to 1. Higher values suggest wider influence. This
+        estimate measures project activity and reach, not security or code
+        quality.
+      </p>
+      <p>
+        Ten signals are capped, scaled logarithmically and weighted using the
+        <a
+          href="https://github.com/ossf/criticality_score/blob/v2.0.4/internal/scorer/default_config.yml"
+          >OpenSSF model ↗</a
+        >. Longer inactivity reduces the score. Issues include pull requests.
+      </p>
+      <p>
+        Live lookups go directly from your browser to GitHub. Large projects can
+        exhaust the public API quota. You can also import a snapshot from the
+        <a href="https://github.com/inisis/criticality_score#score-a-repository"
+          >Python CLI</a
+        >.
+      </p>
+    </section>
+    <footer>
+      Independent implementation by
+      <a href="https://github.com/inisis">inisis</a> · Apache 2.0
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</html>
